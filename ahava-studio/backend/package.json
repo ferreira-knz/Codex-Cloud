@@ -1,0 +1,18 @@
+{
+  "name": "ahava-studio",
+  "version": "1.0.0",
+  "description": "Fundação Supabase do Ahava Studio",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "fflate": "0.8.4",
+    "imagescript": "4.4.2"
+  },
+  "private": true
+}

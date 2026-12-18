@@ -1,0 +1,30 @@
+[functions.telegram-webhook]
+# Telegram authenticates with X-Telegram-Bot-Api-Secret-Token in the handler.
+verify_jwt = false
+
+[functions.telegram-webhook-control]
+# Retired operational endpoint. Always returns 410, with no credential access.
+verify_jwt = false
+
+[functions.batch-closer]
+verify_jwt = true
+
+[functions.photo-downloader]
+verify_jwt = true
+
+[functions.job-dispatcher]
+verify_jwt = true
+
+[functions.download-bootstrap]
+# Retired: always returns 410.
+verify_jwt = false
+
+[functions.download-cron]
+# Authenticates a task-scoped HMAC signature with a short expiry.
+verify_jwt = false
+
+[functions.batch-integrity-check]
+verify_jwt = true
+
+[functions.batch-zip-builder]
+verify_jwt = true

@@ -1,0 +1,71 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
+test('Telegram atomic ingestion integration',async()=>{
+ const db=new PGlite();
+ try {
+ await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS; CREATE SCHEMA auth; CREATE SCHEMA storage;
+ CREATE TABLE auth.users(id uuid primary key,email text,invited_at timestamptz,raw_user_meta_data jsonb default '{}');
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT null::uuid $$;
+ CREATE TABLE storage.buckets(id text primary key,name text,public boolean); CREATE TABLE storage.objects(id uuid,bucket_id text);`);
+ await db.exec(await readFile(new URL('../db/schemas.sql',import.meta.url),'utf8'));
+ await db.exec(`INSERT INTO brokers(full_name,telegram_user_id) VALUES('Teste',77)`);
+ const update=(id,msg,caption='Imovel 123',group='album')=>({update_id:id,message:{message_id:msg,chat:{id:77},from:{id:77},date:1700000000,caption,media_group_id:group,photo:[{file_id:'small',file_unique_id:'s'+id,width:10,height:10},{file_id:'big'+id,file_unique_id:'u'+id,width:100,height:100}]}});
+ const ingest=async u=>(await db.query('select ingest_telegram_update($1) as result',[u])).rows[0].result;
+ const a=await ingest(update(1,20)); assert.equal(a.ok,true);
+ assert.equal((await ingest(update(1,20))).duplicate,true);
+ const b=await ingest(update(2,10,'')); assert.equal(a.batch_id,b.batch_id);
+ let photos=(await db.query('select telegram_file_id,sequence_number from photos order by sequence_number')).rows;
+ assert.deepEqual(photos.map(p=>p.telegram_file_id),['big2','big1']);
+ assert.equal((await db.query('select expected_photo_count from photo_batches')).rows[0].expected_photo_count,2);
+ const c=await ingest(update(3,30,'Imovel 456','next')); assert.notEqual(c.batch_id,a.batch_id);
+ await db.exec('SET ROLE authenticated'); await assert.rejects(ingest(update(4,40))); await db.exec('RESET ROLE');
+ const unknown=update(5,50); unknown.message.from.id=88; await ingest(unknown);
+ assert.equal((await db.query('select count(*)::int n from telegram_messages')).rows[0].n,4);
+ assert.equal((await db.query("select status from photo_batches where telegram_user_id=88")).rows[0].status,'pending_identification');
+ assert.equal((await db.query("select count(*)::int n from processing_jobs")).rows[0].n,0);
+ assert.equal((await db.query("select count(*)::int n from batch_exceptions")).rows[0].n,1);
+ await db.exec("UPDATE brokers SET is_active=false WHERE telegram_user_id=77");
+ const inactive=await ingest(update(6,60,'Imovel 789','inactive'));
+ assert.equal((await db.query('select status from photo_batches where id=$1',[inactive.batch_id])).rows[0].status,'pending_identification');
+ await db.exec("UPDATE brokers SET is_active=true WHERE telegram_user_id=77");
+ const conflict=await ingest(update(7,70,'Imovel 999','next'));
+ assert.equal(conflict.batch_id,c.batch_id);
+ assert.equal((await db.query('select status from photo_batches where id=$1',[c.batch_id])).rows[0].status,'pending_identification');
+ const other=update(8,80,'Imovel 456','next');other.message.from.id=99;
+ assert.notEqual((await ingest(other)).batch_id,c.batch_id);
+ const thread=update(9,90,'Imovel 456','next');thread.message.message_thread_id=42;
+ assert.notEqual((await ingest(thread)).batch_id,c.batch_id);
+ const duplicate=update(10,100,'Imovel 123');duplicate.message.photo=update(1,20).message.photo;
+ await ingest(duplicate);
+ assert.equal((await db.query('select expected_photo_count from photo_batches where id=$1',[a.batch_id])).rows[0].expected_photo_count,2);
+ const expired=update(11,110,'','album');expired.message.date+=86400;
+ assert.notEqual((await ingest(expired)).batch_id,a.batch_id);
+ const before=(await db.query('select count(*)::int n from photo_batches')).rows[0].n;
+ await ingest({update_id:12,message:{message_id:120,chat:{id:77},from:{id:77},date:1700000010,text:'/start'}});
+ await ingest({update_id:13,message:{message_id:130,chat:{id:77},from:{id:77},date:1700000010,text:'Imovel bonito'}});
+ assert.equal((await db.query('select count(*)::int n from photo_batches')).rows[0].n,before);
+ const text=await ingest({update_id:14,message:{message_id:140,chat:{id:77},from:{id:77},date:1700000010,text:'123456'}});
+ const album=update(15,150,'','context');album.message.date=1700000011;
+ assert.equal((await ingest(album)).batch_id,text.batch_id);
+ const doc=update(16,160,'Imovel 987','doc');delete doc.message.photo;doc.message.document={file_id:'doc',file_unique_id:'doc-u',mime_type:'image/jpeg'};
+ assert.ok((await ingest(doc)).photo_id);
+ await db.exec('SET ROLE anon');await assert.rejects(ingest(update(17,170)));await db.exec('RESET ROLE');
+ await db.exec('SET ROLE service_role');assert.equal((await ingest(update(18,180))).ok,true);await db.exec('RESET ROLE');
+ const countBeforeInvalid=(await db.query('select count(*)::int n from photo_batches')).rows[0].n;
+ for (const [id,text] of [[23,'superimovel 54321'],[24,'Imovel '+ 'A'.repeat(40)+'1']]) {
+ await ingest({update_id:id,message:{message_id:id*10,chat:{id:77},from:{id:77},date:1700000020,text}});
+ }
+ assert.equal((await db.query('select count(*)::int n from photo_batches')).rows[0].n,countBeforeInvalid);
+ const context=await ingest({update_id:20,message:{message_id:200,chat:{id:77},from:{id:77},date:1700000020,text:'55555'}});
+ const explicit=update(21,210,'Imovel 55555','explicit');explicit.message.date=1700000021;
+ assert.equal((await ingest(explicit)).batch_id,context.batch_id);
+ const fresh=update(22,220,'','fresh');fresh.message.date=1700000022;
+ const freshResult=await ingest(fresh);
+ assert.equal((await db.query('select detected_property_code from photo_batches where id=$1',[freshResult.batch_id])).rows[0].detected_property_code,null);
+ await db.exec('BEGIN');await ingest(update(19,190));await db.exec('ROLLBACK');
+ assert.equal((await db.query('select count(*)::int n from telegram_messages where telegram_update_id=19')).rows[0].n,0);
+
+ } finally { await db.close(); }
+});

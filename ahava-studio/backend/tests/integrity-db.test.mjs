@@ -1,0 +1,45 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+test('integrity lifecycle',async()=>{const db=new PGlite();try{
+ await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS; CREATE SCHEMA auth; CREATE SCHEMA storage;
+ CREATE TABLE auth.users(id uuid primary key,email text,invited_at timestamptz,raw_user_meta_data jsonb default '{}');
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT null::uuid $$;
+ CREATE TABLE storage.buckets(id text primary key,name text,public boolean); CREATE TABLE storage.objects(id uuid,bucket_id text);`);
+ await db.exec(await readFile(new URL('../db/schemas.sql',import.meta.url),'utf8'));
+
+ await db.exec("insert into brokers(full_name,telegram_user_id) values('Test',77)");
+ const {rows:[b]}=await db.query("insert into photo_batches(telegram_chat_id,broker_id,detected_property_code,status,expected_photo_count,intake_finalized_at) select 77,id,'02816','downloaded',2,now() from brokers returning id");
+ for(let n=1;n<=2;n++)await db.query("insert into photos(batch_id,telegram_file_id,telegram_file_unique_id,sequence_number,display_order,status,original_path,original_sha256,file_size_bytes,width,height) values($1,$2,$2,$3,$3,'downloaded',$4,$5,10,1,1)",[b.id,'f'+n,n,'02816/'+b.id+'/original/'+n+'.jpg','a'.repeat(64)]);
+ await db.query("insert into processing_jobs(batch_id,job_type) values($1,'verify')",[b.id]);
+ const claim=async kind=>(await db.query('select claim_preparation_job($1) x',[kind])).rows[0].x;
+ let j=await claim('verify');assert.equal(j.photos.length,2);assert.equal(await claim('verify'),null);
+ const report=j.photos.map(p=>({photo_id:p.id,original_path:p.original_path,sha256:p.original_sha256,size:10,width:1,height:1,valid:true}));
+ await assert.rejects(db.query('select complete_integrity_job($1,$2,$3)',[j.job_id,j.lease_token,[report[0],report[0]]]));
+ await assert.rejects(db.query('select complete_integrity_job($1,$2,$3)',[j.job_id,'00000000-0000-0000-0000-000000000000',report]));
+ await db.query('select complete_integrity_job($1,$2,$3)',[j.job_id,j.lease_token,report]);
+ assert.equal((await db.query('select expected_photo_count from photo_batches where id=$1',[b.id])).rows[0].expected_photo_count,1);
+ assert.equal((await db.query('select count(*)::int n from photos')).rows[0].n,2);
+ j=await claim('package');assert.ok(j.lease_token);
+ const manifest=[{photo_id:report[0].photo_id,name:'001.jpg',sha256:'a'.repeat(64),size:10}];
+ await assert.rejects(db.query('select complete_package_job($1,$2,$3,$4,100,$5)',[j.job_id,j.lease_token,'02816/'+b.id+'/original.zip','b'.repeat(64),[{...manifest[0],name:'bad.jpg'}]]));
+ await db.query('select complete_package_job($1,$2,$3,$4,100,$5)',[j.job_id,j.lease_token,'02816/'+b.id+'/original.zip','b'.repeat(64),manifest]);
+ assert.equal((await db.query('select status from photo_batches where id=$1',[b.id])).rows[0].status,'awaiting_edit');
+ // Re-run verification with a corrupted photo, preserving original bytes and retry state.
+ await db.query("update photo_batches set status='downloaded',original_zip_path=null where id=$1",[b.id]);
+ await db.query("update processing_jobs set status='queued',attempts=0,run_after=now() where batch_id=$1 and job_type='verify'",[b.id]);
+ for(const photo of report)await db.query("insert into processing_jobs(batch_id,photo_id,job_type,status,attempts,max_attempts) values($1,$2,'download','done',1,4)",[b.id,photo.photo_id]);
+ j=await claim('verify');
+ await db.query('select complete_integrity_job($1,$2,$3)',[j.job_id,j.lease_token,report.map((r,i)=>({...r,valid:i!==0}))]);
+ assert.equal((await db.query('select status from photo_batches where id=$1',[b.id])).rows[0].status,'received');
+ assert.equal((await db.query('select original_path from photos where id=$1',[report[0].photo_id])).rows[0].original_path,report[0].original_path);
+ assert.equal((await db.query("select status from processing_jobs where photo_id=$1",[report[0].photo_id])).rows[0].status,'queued');
+ await db.query("update photo_batches set status='downloaded' where id=$1",[b.id]);
+ await db.query("update processing_jobs set attempts=4,status='done' where photo_id=$1",[report[0].photo_id]);
+ await db.query("update processing_jobs set run_after=now() where batch_id=$1 and job_type='verify'",[b.id]);
+ j=await claim('verify');await db.query('select complete_integrity_job($1,$2,$3)',[j.job_id,j.lease_token,report.map((r,i)=>({...r,valid:i!==0}))]);
+ assert.equal((await db.query('select status from photo_batches where id=$1',[b.id])).rows[0].status,'failed');
+ assert.equal((await db.query('select count(*)::int n from batch_exceptions where batch_id=$1',[b.id])).rows[0].n,1);
+ await db.exec('set role authenticated');await assert.rejects(claim('verify'));await db.exec('reset role');
+ }finally{await db.close()}});
