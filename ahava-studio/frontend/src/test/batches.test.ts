@@ -8,7 +8,13 @@ describe("batch boundaries", () => {
     expect(safePath(`02816/${id}/original/1.jpg`, id)).toBe(`02816/${id}/original/1.jpg`);
   });
   it("rejects traversal, encoded paths and cross-batch files", () => {
-    for (const p of [`02816/${id}/../x`, "02816/other/a", `02816/${id}/%2e%2e/a`, `02816/${id}/a\\b`]) expect(() => safePath(p, id)).toThrow();
+    for (const p of [
+      `02816/${id}/../x`,
+      "02816/other/a",
+      `02816/${id}/%2e%2e/a`,
+      `02816/${id}/a\\b`,
+    ])
+      expect(() => safePath(p, id)).toThrow();
   });
   it("rejects invalid filters and identities", () => {
     expect(() => batchId.parse("02816")).toThrow();
@@ -16,5 +22,6 @@ describe("batch boundaries", () => {
     expect(() => filtersSchema.parse({ broker: "invalid" })).toThrow();
     expect(() => filtersSchema.parse({ since: "bad" })).toThrow();
   });
-  it("contains every stage without conflating failures", () => expect(Object.keys(stages)).toHaveLength(9));
+  it("contains every stage without conflating failures", () =>
+    expect(Object.keys(stages)).toHaveLength(9));
 });

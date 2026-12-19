@@ -52,3 +52,13 @@ Não apagar arquivos/caches do usuário. Cloud deve conseguir instalar deps fora
 O repo Codex-Cloud existia privado e vazio. Ambiente salvo Codex-Cloud apareceu runnablefalse. Upload de contexto/código não equivale a iniciar tarefa Cloud.
 Para prosseguir: revisarfontes, instalar deps, completarfunções, testar unidade/integração/E2E e cobertura80%novonegócio,buildlint,revisão segurança; sincronizarLovable somente quando viável; aceite real owner no02816 fotos/ZIP sem tocar pipeline.
 Nenhuma senha, chave secreta, foto ou URL assinada deve ser adicionada ao Git.
+
+## Retomada Cloud — frontend validado localmente
+Execução real em `/workspace/ahava-work`, branch main; contexto lido antes das mudanças.
+Verificação: 158 testes aprovados, build e TypeScript aprovados, lint zero erros
+(seis avisos preexistentes). Correções de contratos Zod, corretores paginados,
+prévias privadas, contagem de baixadas e expiração do ZIP. Relatório e limites em
+`frontend/docs/VERIFICACAO-PAINEL-CLOUD.md`.
+Aceite autenticado do dono e E2E real ainda pendentes; não marcar fase concluída.
+Alterações locais, sem push/publicação. IA continua desativada; lote 02816 e
+uploadImoview não foram alterados.

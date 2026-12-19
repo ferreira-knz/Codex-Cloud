@@ -21,6 +21,7 @@ import { Route as AuthenticatedPadraoEdicaoRouteImport } from './routes/_authent
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AuthenticatedPendenciasRouteImport } from './routes/_authenticated/pendencias'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AuthenticatedLotesBatch_idRouteImport } from './routes/_authenticated/lotes.$batch_id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -83,6 +84,12 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedLotesBatch_idRoute =
+  AuthenticatedLotesBatch_idRouteImport.update({
+    id: '/lotes/$batch_id',
+    path: '/lotes/$batch_id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByFullPath {
   '/painel': typeof AuthenticatedPainelRoute
   '/pendencias': typeof AuthenticatedPendenciasRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/lotes/$batch_id': typeof AuthenticatedLotesBatch_idRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -109,6 +117,7 @@ export interface FileRoutesByTo {
   '/painel': typeof AuthenticatedPainelRoute
   '/pendencias': typeof AuthenticatedPendenciasRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/lotes/$batch_id': typeof AuthenticatedLotesBatch_idRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -124,6 +133,7 @@ export interface FileRoutesById {
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/_authenticated/pendencias': typeof AuthenticatedPendenciasRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/_authenticated/lotes/$batch_id': typeof AuthenticatedLotesBatch_idRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -139,6 +149,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/pendencias'
     | '/auth/callback'
+    | '/lotes/$batch_id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/pendencias'
     | '/auth/callback'
+    | '/lotes/$batch_id'
   id:
     | '__root__'
     | '/'
@@ -166,6 +178,7 @@ export interface FileRouteTypes {
     | '/_authenticated/painel'
     | '/_authenticated/pendencias'
     | '/auth/callback'
+    | '/_authenticated/lotes/$batch_id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -262,6 +275,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/lotes/$batch_id': {
+      id: '/_authenticated/lotes/$batch_id'
+      path: '/lotes/$batch_id'
+      fullPath: '/lotes/$batch_id'
+      preLoaderRoute: typeof AuthenticatedLotesBatch_idRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -273,6 +293,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPadraoEdicaoRoute: typeof AuthenticatedPadraoEdicaoRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
   AuthenticatedPendenciasRoute: typeof AuthenticatedPendenciasRoute
+  AuthenticatedLotesBatch_idRoute: typeof AuthenticatedLotesBatch_idRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -283,6 +304,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPadraoEdicaoRoute: AuthenticatedPadraoEdicaoRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
   AuthenticatedPendenciasRoute: AuthenticatedPendenciasRoute,
+  AuthenticatedLotesBatch_idRoute: AuthenticatedLotesBatch_idRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
