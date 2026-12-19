@@ -55,4 +55,20 @@ de capa. O ZIP editado e ações de ordem/capa/retry permanecem fora desta entre
 A etapa completa não deve ser marcada como aceita antes do teste real.
 
 Nenhuma alteração no banco, lote 02816 ou uploadImoview. Nenhuma chave OpenAI,
-chamada de edição/imagem, aprovação de padrão, push, sincronização Lovable ou publicação.
+chamada de edição/imagem, aprovação de padrão, sincronização Lovable ou publicação.
+
+## Persistência e prévia após retomada
+
+Código e testes enviados à branch privada `work/ahava-painel-cloud`; primeiro
+commit `463c4ae326d5600c189453160bda59481b11dd613b74f8735dbffd586deff146`, confirmado
+por `git ls-remote`. Main não foi alterada.
+Servidor Vite iniciado em processo separado, porta 3000, bind 0.0.0.0.
+`/login` respondeu HTTP 200 tanto por loopback quanto pelo IP atual da máquina.
+O ambiente oferece apenas portal SSH, sem HTTP Preview. Falta adicionar 3000 em
+Edit Environment → HTTP Previews → Apply to this chat para obter a URL privada.
+O launcher de retomada automática não está disponível; após suspender/reiniciar
+a máquina, iniciar novamente com `npm run dev -- --host 0.0.0.0 --port 3000 --strictPort`.
+Sem conector Lovable neste chat. Chrome Cloud não disponibilizou janela após
+tentativa de inicialização; sessão do dono e créditos Lovable não foram
+verificados aqui. A informação de reposição dos créditos foi fornecida pelo dono.
+

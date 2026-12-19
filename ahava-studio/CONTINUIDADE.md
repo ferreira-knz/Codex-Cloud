@@ -62,3 +62,8 @@ prévias privadas, contagem de baixadas e expiração do ZIP. Relatório e limit
 Aceite autenticado do dono e E2E real ainda pendentes; não marcar fase concluída.
 Alterações locais, sem push/publicação. IA continua desativada; lote 02816 e
 uploadImoview não foram alterados.
+
+Código agora preservado no GitHub na branch `work/ahava-painel-cloud`, primeiro
+commit `463c4ae326d5600c189453160bda59481b11dd613b74f8735dbffd586deff146`.
+Servidor iniciado em 3000; HTTP Preview ainda não configurado. Dono informou
+reposição de créditos Lovable; sem conector e sem sessão de editor verificada aqui.
